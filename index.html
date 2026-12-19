@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Мир древних цивилизаций VR — Древний Египет</title>
+<style>
+:root{--gold:#d7ad68;--panel:rgba(17,22,27,.91);--line:rgba(235,203,147,.35)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17191b;color:#f5ead7;font-family:Arial,sans-serif}
+#renderCanvas{width:100%;height:100%;display:block;touch-action:none;outline:none}
+#topbar{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:5;padding:10px 18px;border:1px solid var(--line);border-radius:12px;background:rgba(15,18,21,.78);backdrop-filter:blur(8px);text-align:center;min-width:280px}
+#topbar strong{color:var(--gold);letter-spacing:.08em;font-size:14px}#topbar small{display:block;color:#d9cbb7;margin-top:4px;font-size:11px}
+#help{position:fixed;left:16px;bottom:16px;z-index:5;background:rgba(15,18,21,.8);border:1px solid var(--line);padding:12px 14px;border-radius:10px;font-size:12px;line-height:1.6;max-width:260px}
+#actions{position:fixed;right:16px;top:16px;z-index:6;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}
+button{background:#8b6334;color:#fff4df;border:1px solid #d7ad68;border-radius:8px;padding:10px 13px;font-weight:700;cursor:pointer}
+button:hover{background:#a87940}button:disabled{opacity:.45;cursor:not-allowed}
+#info{position:fixed;right:16px;bottom:16px;z-index:7;width:min(360px,calc(100% - 32px));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:none;box-shadow:0 12px 40px #0008}
+#info h2,#quiz h2{color:var(--gold);margin:0 0 9px;font-size:20px}#info p{line-height:1.55;color:#e8ddcd;font-size:14px;margin:0 0 14px}
+#quiz{position:fixed;inset:0;z-index:10;background:#090b0de8;display:none;align-items:center;justify-content:center;padding:18px}
+#quizCard{width:min(520px,100%);background:#202326;border:1px solid var(--line);border-radius:16px;padding:24px}
+.answer{display:block;width:100%;text-align:left;margin:9px 0;background:#34383b;border-color:#68605a}
+#status{color:#e8c98f;font-size:13px;margin-top:10px;min-height:18px}
+#crosshair{position:fixed;left:50%;top:50%;width:7px;height:7px;border:1px solid #fff9;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:3}
+@media(max-width:700px){#topbar{top:8px;min-width:0;width:58%;padding:8px}#actions{top:auto;bottom:130px;right:10px;max-width:48%}button{padding:8px;font-size:11px}#help{font-size:10px;max-width:48%;left:10px;bottom:10px}}
+</style>
+</head>
+<body>
+<canvas id="renderCanvas"></canvas>
+<div id="topbar"><strong>МИР ДРЕВНИХ ЦИВИЛИЗАЦИЙ VR</strong><small>Учебная экспедиция • Древний Египет</small></div>
+<div id="actions">
+<button id="enterBtn">Войти в пирамиду</button>
+<button id="outsideBtn" style="display:none">Выйти наружу</button>
+<button id="quizBtn">Итоговый тест</button>
+<button id="vrBtn">Войти в VR</button>
+</div>
+<div id="crosshair"></div>
+<div id="help"><b>Управление на ПК</b><br>W A S D — движение<br>Мышь — осмотр (нажмите по сцене)<br>Клик по золотым меткам — урок<br>Esc — освободить мышь<br><span style="color:#e8c98f">Цель: изучить пирамиду и пройти тест.</span></div>
+<div id="info"><h2 id="infoTitle"></h2><p id="infoText"></p><button id="closeInfo">Закрыть</button></div>
+<div id="quiz"><div id="quizCard"><h2>Проверка знаний</h2><div id="question"></div><div id="answers"></div><div id="status"></div><button id="nextQ" style="display:none;margin-top:12px">Следующий вопрос</button><button id="closeQuiz" style="margin-top:12px;background:#4b5053">Закрыть тест</button></div></div>
+<script src="https://cdn.babylonjs.com/babylon.js"></script>
+<script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+<script>
+(() => {
+const canvas=document.getElementById("renderCanvas");
+const engine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true});
+const scene=new BABYLON.Scene(engine);
+scene.clearColor=new BABYLON.Color4(.68,.76,.82,1);
+scene.fogMode=BABYLON.Scene.FOGMODE_EXP2;scene.fogDensity=.0018;scene.fogColor=new BABYLON.Color3(.72,.72,.68);
+const camera=new BABYLON.UniversalCamera("player",new BABYLON.Vector3(0,2,-24),scene);
+camera.setTarget(new BABYLON.Vector3(0,3,0));camera.attachControl(canvas,true);camera.speed=.34;camera.inertia=.72;camera.angularSensibility=3200;camera.minZ=.08;camera.keysUp=[87];camera.keysDown=[83];camera.keysLeft=[65];camera.keysRight=[68];
+scene.activeCamera=camera;
+const hemi=new BABYLON.HemisphericLight("skyLight",new BABYLON.Vector3(0,1,0),scene);hemi.intensity=.78;hemi.groundColor=new BABYLON.Color3(.35,.27,.18);
+const sun=new BABYLON.DirectionalLight("sun",new BABYLON.Vector3(-.55,-1,.35),scene);sun.position=new BABYLON.Vector3(35,55,-25);sun.intensity=2.0;
+const shadows=new BABYLON.ShadowGenerator(2048,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=24;
+function mat(name,color,rough=.9){let m=new BABYLON.PBRMaterial(name,scene);m.albedoColor=BABYLON.Color3.FromHexString(color);m.roughness=rough;m.metallic=0;return m}
+const sand=mat("песок","#b99463"), limestone=mat("известняк","#cbb995"), limestoneDark=mat("старый камень","#a88f6b"), gold=mat("бронза","#b88943",.55), dark=mat("тёмный камень","#51483b"), insideMat=mat("внутренний известняк","#9e8768"), blue=mat("лазурь","#31566a");
+function groundMat(){
+ const m=new BABYLON.StandardMaterial("песчаная поверхность",scene);m.diffuseColor=new BABYLON.Color3(.68,.52,.32);m.specularColor=new BABYLON.Color3(.08,.07,.05);
+ const tex=new BABYLON.DynamicTexture("sandGrain",{width:512,height:512},scene,false);const c=tex.getContext();c.fillStyle="#b38d5c";c.fillRect(0,0,512,512);
+ for(let i=0;i<16000;i++){let x=Math.random()*512,y=Math.random()*512,v=110+Math.random()*75;c.fillStyle=`rgba(${v},${v*.78},${v*.5},${Math.random()*.22})`;c.fillRect(x,y,1+Math.random()*2,1+Math.random()*2)}
+ tex.update();tex.uScale=12;tex.vScale=12;m.diffuseTexture=tex;return m;
+}
+const terrain=BABYLON.MeshBuilder.CreateGround("пустыня",{width:240,height:240,subdivisions:60},scene);terrain.position.y=-.08;terrain.material=groundMat();terrain.receiveShadows=true;
+function addShadow(mesh){shadows.addShadowCaster(mesh);mesh.receiveShadows=true;return mesh}
+function box(name,pos,scale,material){let m=BABYLON.MeshBuilder.CreateBox(name,{width:scale[0],height:scale[1],depth:scale[2]},scene);m.position.set(...pos);m.material=material;return addShadow(m)}
+// Дальние дюны
+for(let i=0;i<16;i++){let a=i*Math.PI*2/16,r=74+Math.random()*18;let d=BABYLON.MeshBuilder.CreateSphere("дюна",{diameter:1,segments:16},scene);d.scaling.set(15+Math.random()*10,2+Math.random()*3,8+Math.random()*7);d.position.set(Math.cos(a)*r,-1.5,Math.sin(a)*r);d.material=sand;}
+// Главная пирамида — ступенчатая геометрия из массивов известняка
+const pyramidRoot=new BABYLON.TransformNode("главная пирамида",scene);pyramidRoot.position.set(0,0,8);
+const levels=28, base=28, height=25;
+for(let i=0;i<levels;i++){
+ let t=i/levels, size=base*(1-t), h=height/levels;
+ let layer=BABYLON.MeshBuilder.CreateBox("каменный ярус",{width:size,height:h,depth:size},scene);
+ layer.position.set(0,i*h+h/2,0);layer.parent=pyramidRoot;layer.material=(i%4===0?limestoneDark:limestone);addShadow(layer);
+}
+// Каменные горизонтальные швы и отдельные блоки у основания
+for(let side=0;side<4;side++){for(let i=0;i<12;i++){let b=BABYLON.MeshBuilder.CreateBox("блок основания",{width:1.9,height:.8,depth:1.1},scene);let a=(i-5.5)*2.1;b.position=side===0?new BABYLON.Vector3(a,.45,22.1):side===1?new BABYLON.Vector3(a,.45,-6.1):side===2?new BABYLON.Vector3(14.1,.45,a+8):new BABYLON.Vector3(-14.1,.45,a+8);b.material=limestoneDark;addShadow(b)}}
+// Входная площадка и каменная дорожка
+for(let i=0;i<9;i++)box("плита дорожки",[0,.04,-13-i*2],[3,.18,1.8],limestoneDark);
+// Сфинкс стилизованная каменная статуя
+let sphBody=BABYLON.MeshBuilder.CreateBox("корпус сфинкса",{width:8,height:2.2,depth:2.6},scene);sphBody.position.set(-22,1.1,2);sphBody.material=limestoneDark;addShadow(sphBody);
+let sphHead=BABYLON.MeshBuilder.CreateBox("голова сфинкса",{width:1.8,height:3.4,depth:1.8},scene);sphHead.position.set(-24.2,3.3,2);sphHead.material=limestone;addShadow(sphHead);
+let nemes=BABYLON.MeshBuilder.CreateBox("головной убор сфинкса",{width:2.6,height:2.3,depth:2.3},scene);nemes.position.set(-24.2,3.3,2);nemes.material=gold;addShadow(nemes);
+// Храмовая колоннада сбоку
+for(let z=0;z<5;z++){let x=24;let col=BABYLON.MeshBuilder.CreateCylinder("колонна храма",{height:8,diameter:1.5,tessellation:20},scene);col.position.set(x,4,z*5-8);col.material=limestone;addShadow(col);let cap=BABYLON.MeshBuilder.CreateBox("капитель",{width:2.3,height:.7,depth:2.3},scene);cap.position.set(x,8.1,z*5-8);cap.material=gold;addShadow(cap);let basec=BABYLON.MeshBuilder.CreateCylinder("основание колонны",{height:.5,diameter:2,tessellation:20},scene);basec.position.set(x,.25,z*5-8);basec.material=limestoneDark;addShadow(basec)}
+// Пальмы как силуэты
+for(let i=0;i<8;i++){let x=(i%2?1:-1)*(30+Math.random()*10),z=-20-i*5;let trunk=BABYLON.MeshBuilder.CreateCylinder("ствол пальмы",{height:5,diameter:.45},scene);trunk.position.set(x,2.5,z);trunk.material=limestoneDark;addShadow(trunk);for(let j=0;j<7;j++){let leaf=BABYLON.MeshBuilder.CreateCylinder("лист пальмы",{height:4,diameterTop:0,diameterBottom:.35,tessellation:8},scene);leaf.position.set(x+Math.cos(j*6.28/7)*1.6,5,z+Math.sin(j*6.28/7)*1.6);leaf.rotation.z=Math.cos(j*6.28/7)*.8;leaf.rotation.x=Math.sin(j*6.28/7)*.8;leaf.material=mat("листва"+i+j,"#53613b");}}
+/* Внутреннее пространство создаётся отдельной учебной сценой внутри доступного портала.
+   Снаружи видна каменная входная галерея; переход переключает режим камеры. */
+const interior=new BABYLON.TransformNode("интерьер пирамиды",scene);interior.setEnabled(false);
+function ibox(n,p,s,m){let b=BABYLON.MeshBuilder.CreateBox(n,{width:s[0],height:s[1],depth:s[2]},scene);b.position.set(...p);b.parent=interior;b.material=m;return b}
+ibox("пол коридора",[0,-.1,0],[9,.3,42],insideMat);ibox("потолок коридора",[0,4.4,0],[9,.3,42],dark);ibox("левая стена",[-4.5,2.1,0],[.35,4.5,42],insideMat);ibox("правая стена",[4.5,2.1,0],[.35,4.5,42],insideMat);
+for(let z=-18;z<=18;z+=3){ibox("балка потолка",[0,4.05,z],[9,.35,.35],limestoneDark)}
+// Камера погребальной камеры в конце коридора
+ibox("камера пол",[0,-.1,24],[18,.3,14],insideMat);ibox("камера задняя стена",[0,2.4,31],[18,5, .4],insideMat);ibox("камера левая стена",[-9,2.4,24],[.4,5,14],insideMat);ibox("камера правая стена",[9,2.4,24],[.4,5,14],insideMat);ibox("саркофаг",[0,.9,24],[2.5,1.5,5],gold);
+for(let i=0;i<7;i++){let hier=ibox("рельефный знак",[ -3.2+i*1.05,2.2,30.72],[.45,.65,.12],gold);hier.rotation.z=(i%2?-.15:.15)}
+// Свет внутри
+let interiorLight=new BABYLON.PointLight("свет факелов",new BABYLON.Vector3(0,3,-10),scene);interiorLight.parent=interior;interiorLight.diffuse=new BABYLON.Color3(1,.62,.28);interiorLight.intensity=1.2;interiorLight.range=38;
+let l2=new BABYLON.PointLight("свет камеры",new BABYLON.Vector3(0,3,24),scene);l2.parent=interior;l2.diffuse=new BABYLON.Color3(1,.72,.42);l2.intensity=1.5;l2.range=25;
+// Учебные точки
+const markers=[];
+function marker(id,pos,title,body){
+ let root=new BABYLON.TransformNode("метка "+id,scene);root.position=new BABYLON.Vector3(...pos);
+ let orb=BABYLON.MeshBuilder.CreateSphere("золотая метка",{diameter:1.0,segments:16},scene);orb.parent=root;orb.position.y=1.4;orb.material=gold;orb.isPickable=true;orb.metadata={lesson:id};let glow=new BABYLON.PointLight("свечение метки",new BABYLON.Vector3(0,1.4,0),scene);glow.parent=root;glow.diffuse=new BABYLON.Color3(1,.65,.22);glow.intensity=.5;glow.range=5;
+ markers.push({root,orb,title,body});
+}
+marker("blocks",[0,0,-9],"Как строили пирамиды","Пирамида складывалась из огромного количества каменных блоков. Каменотёсы обрабатывали известняк и гранит, а строительные бригады перемещали блоки по подготовленным путям. Точные методы возведения Великой пирамиды остаются предметом научных исследований.");
+marker("shape",[0,0,8],"Почему пирамида имеет такую форму?","Широкое основание и сужение к вершине распределяли нагрузку и обеспечивали устойчивость сооружения. Геометрия пирамиды была связана с царской погребальной традицией Древнего царства.");
+marker("sphinx",[-22,0,2],"Большой сфинкс","Сфинкс — монументальная скульптура с телом льва и человеческой головой. Он находится рядом с комплексом пирамид Гизы и традиционно связывается с царской властью и охраной священного пространства.");
+marker("temple",[24,0,1],"Храмовая архитектура","Колонны поддерживали перекрытия и формировали ритм храмового пространства. В египетских храмах колонны могли напоминать растения долины Нила — папирус, лотос или пальму.");
+marker("inside",[0,0,0],"Внутренние коридоры","Внутренние проходы пирамиды включали узкие коридоры и камеры. Их устройство было частью сложной погребальной архитектуры. Перейдите внутрь пирамиды, чтобы осмотреть учебную реконструкцию.");
+function showInfo(t,p){document.getElementById("infoTitle").textContent=t;document.getElementById("infoText").textContent=p;document.getElementById("info").style.display="block"}
+document.getElementById("closeInfo").onclick=()=>document.getElementById("info").style.display="none";
+let inside=false;
+function setInside(v){inside=v;interior.setEnabled(v);pyramidRoot.setEnabled(!v);camera.position=v?new BABYLON.Vector3(0,2,-18):new BABYLON.Vector3(0,2,-24);camera.setTarget(v?new BABYLON.Vector3(0,2,0):new BABYLON.Vector3(0,3,0));document.getElementById("enterBtn").style.display=v?"none":"inline-block";document.getElementById("outsideBtn").style.display=v?"inline-block":"none";markers.forEach(m=>m.root.setEnabled(!v));}
+document.getElementById("enterBtn").onclick=()=>setInside(true);document.getElementById("outsideBtn").onclick=()=>setInside(false);
+// Picking: клик по учебной метке
+scene.onPointerObservable.add((pointerInfo)=>{if(pointerInfo.type===BABYLON.PointerEventTypes.POINTERPICK){let mesh=pointerInfo.pickInfo?.pickedMesh;if(mesh?.metadata?.lesson){let m=markers.find(x=>x.id===mesh.metadata.lesson);if(m)showInfo(m.title,m.body)} }});
+// Дополнительно кликабельные метки по сцене: ловим пересечение по родителю
+markers.forEach(m=>{m.id=m.orb.metadata.lesson});
+scene.onBeforeRenderObservable.add(()=>{let t=performance.now()*.001;markers.forEach((m,i)=>{if(m.root.isEnabled()){m.orb.position.y=1.35+Math.sin(t*1.7+i)*.18;m.orb.rotation.y+=.008}})});
+const questions=[
+{q:"Из какого материала в основном строили пирамиды Гизы?",a:["Из дерева","Из каменных блоков","Из обожжённой глины"],c:1,e:"Основу пирамид составляли каменные блоки, прежде всего известняк."},
+{q:"Для чего служила пирамида в Древнем Египте?",a:["Как царская гробница","Как рынок","Как крепость для армии"],c:0,e:"Пирамиды были частью царских погребальных комплексов."},
+{q:"Что помогало распределять нагрузку в конструкции пирамиды?",a:["Широкое основание и сужение к вершине","Стеклянная крыша","Металлический каркас"],c:0,e:"Массивное основание и форма сооружения обеспечивали устойчивость."},
+{q:"Какую роль выполняли колонны в храме?",a:["Поддерживали перекрытия","Служили водопроводом","Использовались как лестницы"],c:0,e:"Колонны были важными несущими и архитектурными элементами."}
+];
+let qi=0,score=0;
+function renderQ(){let q=questions[qi];document.getElementById("question").textContent=`Вопрос ${qi+1} из ${questions.length}: ${q.q}`;let a=document.getElementById("answers");a.innerHTML="";q.a.forEach((v,i)=>{let b=document.createElement("button");b.className="answer";b.textContent=v;b.onclick=()=>{[...a.children].forEach(x=>x.disabled=true);let ok=i===q.c;if(ok)score++;document.getElementById("status").textContent=(ok?"Верно! ":"Пока неверно. ")+q.e;document.getElementById("nextQ").style.display="inline-block"};a.appendChild(b)});document.getElementById("status").textContent="";document.getElementById("nextQ").style.display="none"}
+document.getElementById("quizBtn").onclick=()=>{qi=0;score=0;document.getElementById("quiz").style.display="flex";renderQ()};
+document.getElementById("nextQ").onclick=()=>{qi++;if(qi<questions.length)renderQ();else{document.getElementById("question").textContent=`Тест завершён! Ваш результат: ${score} из ${questions.length}.`;document.getElementById("answers").innerHTML="";document.getElementById("status").textContent=score>=3?"Отличная работа! Вы успешно изучили основы египетской архитектуры.":"Повторите учебные точки и попробуйте ещё раз.";document.getElementById("nextQ").style.display="none"}};
+document.getElementById("closeQuiz").onclick=()=>document.getElementById("quiz").style.display="none";
+// VR: WebXR доступен при открытии сайта по HTTPS и на совместимом устройстве
+document.getElementById("vrBtn").onclick=async()=>{try{if(!navigator.xr){showInfo("VR недоступен","Откройте проект в браузере Meta Quest или в поддерживаемом браузере с HTTPS.");return}await scene.createDefaultXRExperienceAsync({floorMeshes:[terrain],disableTeleportation:false});document.getElementById("vrBtn").textContent="VR активирован";}catch(e){showInfo("Не удалось запустить VR","Проверьте HTTPS, разрешение на VR и поддержку WebXR в браузере. На ПК можно продолжить исследование с клавиатуры и мыши.")}};
+canvas.addEventListener("click",()=>{if(!inside && document.pointerLockElement!==canvas && !document.getElementById("info").style.display.includes("block")){canvas.requestPointerLock?.()}});
+window.addEventListener("resize",()=>engine.resize());
+engine.runRenderLoop(()=>scene.render());
+})();
+</script>
+</body>
+</html>
